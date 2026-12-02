@@ -1,5 +1,4 @@
-use crate::errors::CommandError;
-use std::io::{self, Write};
+use crate::{ command_line::CmdLine, errors::CommandError };
 
 /// Represents a command that can be executed by the application.
 ///
@@ -49,110 +48,160 @@ pub enum Command {
 }
 
 impl Command {
-    /// Parses a command from a string.
-    ///
-    /// The input is split into whitespace-separated tokens. The first token
-    /// determines the command, and the remaining tokens are interpreted
-    /// according to that command's expected arguments.
-    ///
-    /// For the `add` command, the title is taken from the first argument,
-    /// the priority from the second argument, and all remaining tokens are
-    /// joined into the description. If the priority is omitted and only the title is, it defaults
-    /// to `"None"`.
+    /// Validates provided command
     ///
     /// # Arguments
     ///
-    /// * `input` - The input string to parse.
+    /// - `cmdline` (`&CmdLine`) - Describe this parameter.
+    /// - `allowed_args` (`&[&str]`) - Describe this parameter.
     ///
     /// # Returns
     ///
-    /// Returns the corresponding [`Command`] if the command name is recognized
-    /// and its required arguments can be parsed.
+    /// - `Result<(), CommandError>` - Describe the return value.
     ///
     /// # Errors
     ///
-    /// Returns [`CommandError::CommandNotFound`] if the command name is unknown,
-    /// or [`CommandError::WrongArgument`] if a required numeric identifier
-    /// cannot be parsed as a `u32`.
-    pub fn parse<'a>(input: &'a str) -> Result<Self, CommandError<'a>> {
-        let mut parts = input.split_whitespace();
-        let command = parts.next().unwrap_or("");
+    /// Describe possible errors.
+    fn validate_argument_names(
+        cmdline: &CmdLine,
+        allowed_args: &[&str]
+    ) -> Result<(), CommandError> {
+        let not_allowed_args: Vec<&str> = cmdline
+            .get_args()
+            .keys()
+            .map(String::as_str)
+            .filter(|v| *v != "command")
+            .filter(|arg| !allowed_args.contains(arg))
+            .collect();
 
-        match command {
+        if !not_allowed_args.is_empty() {
+            let allowed_args: String = allowed_args.join(", ");
+
+            let msg = format!(
+                "Invalid arguments found!\nAllowed: {}\nInvalid: {}",
+                allowed_args,
+                not_allowed_args.join(", ")
+            );
+
+            return Err(CommandError::InvalidArgument(msg));
+        }
+
+        Ok(())
+    }
+    /// Parses a command from the provided [`CmdLine`].
+    ///
+    /// Converts the command name and its arguments into a corresponding
+    /// [`Command`] variant.
+    ///
+    /// Optional arguments are assigned default values when omitted:
+    /// - `--description`: an empty string.
+    /// - `--priority`: `"none"`.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`CommandError::CommandNotFound`] if the command is unknown.
+    /// - [`CommandError::ArgumentNotFound`] if a required argument is missing.
+    /// - [`CommandError::InvalidArgument`] if a task ID cannot be parsed as a [`u32`]
+    pub fn parse(cmdline: CmdLine) -> Result<Self, CommandError> {
+        let args = cmdline.get_args();
+        let cmd = match args.get("command") {
+            Some(cmd) => cmd.clone(),
+            None => "".to_string(),
+        };
+
+        match cmd.as_str() {
             "add" => {
-                let title = parts.next().unwrap_or("");
-                let priority = parts.next().unwrap_or("None");
-                let description = parts.collect::<Vec<_>>().join(" ");
-                Ok(Self::Add {
-                    title: title.to_string(),
-                    description: description.to_string(),
-                    priority: priority.to_string(),
-                })
+                let allowed_args = ["--priority", "--title", "--description"];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                let title = match args.get("--title") {
+                    Some(title) => title.clone(),
+                    None => {
+                        return Err(CommandError::ArgumentNotFound("--title".to_string()));
+                    }
+                };
+                let description = match args.get("--description") {
+                    Some(desc) => desc.clone(),
+                    None => "".to_string(),
+                };
+                let priority = match args.get("--priority") {
+                    Some(p) => { p.clone() }
+                    None => "none".to_string(),
+                };
+                Ok(Command::Add { title, description, priority })
             }
             "show" => {
-                let id = parse_id(&mut parts)?;
-                Ok(Self::Show { id })
+                let allowed_args = ["--id"];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                let id = match args.get("--id") {
+                    Some(id) => id.clone(),
+                    None => {
+                        return Err(CommandError::ArgumentNotFound("--id".to_string()));
+                    }
+                };
+                let id = parse_id(id)?;
+                Ok(Command::Show { id })
             }
             "delete" => {
-                let id = parse_id(&mut parts)?;
-                Ok(Self::Delete { id })
+                let allowed_args = ["--id"];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                let id = match args.get("--id") {
+                    Some(id) => id.clone(),
+                    None => {
+                        return Err(CommandError::ArgumentNotFound("--id".to_string()));
+                    }
+                };
+                let id = parse_id(id)?;
+                Ok(Command::Delete { id })
             }
             "complete" => {
-                let id = parse_id(&mut parts)?;
-                Ok(Self::Complete { id })
+                let allowed_args = ["--id"];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                let id = match args.get("--id") {
+                    Some(id) => id.clone(),
+                    None => {
+                        return Err(CommandError::ArgumentNotFound("--id".to_string()));
+                    }
+                };
+                let id = parse_id(id)?;
+                Ok(Command::Complete { id })
             }
-            "list" => Ok(Self::List),
-            "help" => Ok(Self::Help),
-            "exit" => Ok(Self::Exit),
-            _ => Err(CommandError::CommandNotFound(command)),
+            "list" => {
+                let allowed_args = [];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                Ok(Self::List)
+            }
+            "help" => {
+                let allowed_args = [];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                Ok(Self::Help)
+            }
+            "exit" => {
+                let allowed_args = [];
+                Command::validate_argument_names(&cmdline, &allowed_args)?;
+                Ok(Self::Exit)
+            }
+            _ => Err(CommandError::CommandNotFound(cmd.to_string())),
         }
     }
 }
-
-/// Parses a task identifier from a sequence of whitespace-separated tokens.
+/// Parses a task identifier into an unsigned 32-bit integer.
 ///
-/// The function reads the next token and attempts to parse it as a `u32`.
-///
-/// # Arguments
-///
-/// * `parts` - A mutable iterator over the remaining command tokens.
-///
-/// # Returns
-///
-/// Returns the parsed identifier on success.
+/// Leading and trailing whitespace is ignored.
 ///
 /// # Errors
 ///
-/// Returns [`CommandError::WrongArgument`] if no token is available
-/// or the token cannot be parsed as a `u32`.
-pub fn parse_id<'a>(parts: &mut std::str::SplitWhitespace<'a>) -> Result<u32, CommandError<'a>> {
-    let id_raw = parts.next().unwrap_or("");
-    match id_raw.trim().parse::<u32>() {
-        Ok(value) => Ok(value),
-        Err(_) => Err(CommandError::WrongArgument(id_raw)),
-    }
-}
-
-/// Reads a line of user input from standard input.
-///
-/// Prints the `>` prompt, flushes standard output, and reads one line
-/// from standard input.
-///
-/// # Returns
-///
-/// Returns the input line as a [`String`], including its trailing newline
-/// if one was read.
-///
-/// # Errors
-///
-/// Returns an [`io::Error`] if flushing standard output or reading from
-/// standard input fails.
-pub fn parse_input() -> Result<String, io::Error> {
-    print!("> ");
-    io::stdout().flush()?;
-
-    let mut command_line = String::new();
-    io::stdin().read_line(&mut command_line)?;
-
-    Ok(command_line)
+/// Returns [`CommandError::InvalidArgument`] if `id` is not a valid [`u32`] value.
+fn parse_id(id: String) -> Result<u32, CommandError> {
+    let id = match id.trim().parse::<u32>() {
+        Ok(val) => val,
+        Err(_) => {
+            return Err(
+                CommandError::InvalidArgument(
+                    format!("Could not parse given ID.\nID must be an unsigned int:{}", id)
+                )
+            );
+        }
+    };
+    Ok(id)
 }

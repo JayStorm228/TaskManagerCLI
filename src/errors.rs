@@ -38,7 +38,7 @@ impl fmt::Display for TaskError {
                 write!(
                     formatter,
                     "Error parsing task priority: {}\n\
-                    Consider uning \"none\" if task has no priority",
+                    Consider using \"none\" if task has no priority",
                     value
                 )
             }
@@ -47,36 +47,84 @@ impl fmt::Display for TaskError {
 }
 impl std::error::Error for TaskError {}
 
-/// Represents errors encountered while parsing a command.
-///
-/// The error retains a reference to the input token that caused the failure,
-/// rather than allocating a new string.
-///
-/// # Lifetime
-///
-/// The lifetime `'a` is tied to the input string from which the token
-/// was obtained.
-#[derive(Debug, PartialEq)]
-pub enum CommandError<'a> {
-    /// The supplied command name is not recognized.
-    ///
-    /// The contained string slice refers to the unrecognized command token.
-    CommandNotFound(&'a str),
+#[derive(Debug, PartialEq, Eq)]
+pub enum CmdLineError {
+    /// An opening quote has no matching closing quote
+    UnterminatedQuote(String),
 
-    /// A command argument is missing or has an invalid format.
-    ///
-    /// The contained string slice refers to the argument that could not
-    /// be parsed.
-    WrongArgument(&'a str),
+    /// A non-whitespace character immediately follows a closing quote
+    UnexpectedCharAfterQuote(char),
+
+    /// Command line contains no tokens
+    EmptyCommandLine,
+
+    /// An argument specified as `--name` has no value
+    MissingArgumentValue(String),
+
+    /// The same argument (`--name`) specified more than once
+    DuplicateArgument(String),
+
+    /// An unexpected token follows the command and doesn't start with `--`
+    InvalidArgument(String),
+
+    /// An argument value is missing, or an argument with no value
+    /// is immediately followed by another argument.
+    InvalidArgumentValue((String, String)),
+
 }
-impl<'a> fmt::Display for CommandError<'a> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+
+impl fmt::Display for CmdLineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CommandError::CommandNotFound(command) => {
-                write!(formatter, "Invalid command: {}", command)
+            Self::UnterminatedQuote(input) => {
+                write!(f, "Unterminated quote in command line:\n{input}")
             }
-            CommandError::WrongArgument(arg) => { write!(formatter, "Invalid arguments: {}", arg) }
+            Self::UnexpectedCharAfterQuote(ch) =>
+                write!(f, "After a closing quote, whitespace was expected, but found: '{ch}'"),
+            Self::EmptyCommandLine =>
+                write!(
+                    f,
+                    "Empty command line. Consider calling `CmdLine::input()` before parsing."
+                ),
+            Self::MissingArgumentValue(argument) => {
+                write!(f, "Missing value for argument: \'{argument}\'")
+            }
+            Self::DuplicateArgument(argument) => { write!(f, "Duplicate argument: '{argument}'") }
+            Self::InvalidArgument(token) =>
+                write!(f, "Invalid argument: \'{token}\'. Arguments must start with \'--\'."),
+            Self::InvalidArgumentValue((argument, value)) =>
+                write!(
+                    f,
+                    "Invalid value for argument '{argument}': '{value}'. \nThe value may be missing, or a valueless argument may be immediately followed by another argument."
+                ),
         }
     }
 }
-impl<'a> std::error::Error for CommandError<'a> {}
+
+impl std::error::Error for CmdLineError {}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum CommandError {
+    /// Entered command is not supported
+    CommandNotFound(String),
+
+    /// No required arguments is provided
+    ArgumentNotFound(String),
+
+    /// Provided argument is invalid type, or cannot be used by corresponding command
+    InvalidArgument(String),
+}
+impl fmt::Display for CommandError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CommandNotFound(cmd) => {
+                write!(f, "Invalid command: {}.\nTry typing \"help\" for available commands", cmd)
+            }
+            Self::ArgumentNotFound(arg) => {
+                write!(f, "Could not find required argument: {}", arg)
+            }
+            Self::InvalidArgument(msg) => { write!(f, "{}", msg) }
+        }
+    }
+}
+impl std::error::Error for CommandError {}
