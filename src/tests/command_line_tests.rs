@@ -45,8 +45,26 @@ fn ignores_extra_whitespace_between_tokens() {
 
 #[test]
 fn preserves_whitespace_inside_quotes() {
-    let line = parse_line("add --title \"  Buy   milk  \"").unwrap();
+    let line = parse_line(r#"add --title "  Buy   milk  ""#).unwrap();
     assert_eq!(line.get_args().get("--title").unwrap(), "  Buy   milk  ");
+}
+
+#[test]
+fn preserves_trailing_whitespace_inside_quoted_value() {
+    let line = parse_line(r#"add --title "Buy milk   ""#).unwrap();
+    assert_eq!(line.get_args().get("--title").unwrap(), "Buy milk   ");
+}
+
+#[test]
+fn preserves_single_backslashes_in_unquoted_windows_path() {
+    let line = parse_line(r#"add --title C:\Temp\notes.txt"#).unwrap();
+    assert_eq!(line.get_args().get("--title").unwrap(), r"C:\Temp\notes.txt");
+}
+
+#[test]
+fn preserves_single_backslashes_in_quoted_windows_path() {
+    let line = parse_line(r#"add --title "C:\Temp\notes.txt""#).unwrap();
+    assert_eq!(line.get_args().get("--title").unwrap(), r"C:\Temp\notes.txt");
 }
 
 #[test]
@@ -75,9 +93,16 @@ fn accepts_explicit_empty_quoted_value() {
 
 #[test]
 fn preserves_original_input() {
-    let input = "  add --title \"An example\"  ";
+    let input = r#"  add --title "An example"  "#;
     let line = parse_line(input).unwrap();
     assert_eq!(line.get_input(), input);
+}
+
+#[test]
+fn preserves_leading_and_trailing_whitespace_in_quoted_value() {
+    let input = r#"add --title "  Keep these spaces  "  "#;
+    let line = parse_line(input).unwrap();
+    assert_eq!(line.get_args().get("--title").unwrap(), "  Keep these spaces  ");
 }
 
 #[test]
