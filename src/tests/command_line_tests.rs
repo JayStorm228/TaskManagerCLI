@@ -158,11 +158,10 @@ fn failed_parse_does_not_partially_overwrite_previous_args() {
 }
 
 #[test]
-fn accepts_value_starting_with_double_dash() {
-    // Текущая реализация трактует следующий токен как значение,
-    // даже если он начинается с '--'. Фиксируем это поведение.
-    let line = parse_line("add --title --example").unwrap();
-    assert_eq!(line.get_args().get("--title").unwrap(), "--example");
+fn rejects_value_starting_with_double_dash() {
+    let result = parse_line("add --title --example");
+
+    assert!(result.is_err());
 }
 
 #[test]
