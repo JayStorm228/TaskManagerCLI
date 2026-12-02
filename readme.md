@@ -72,6 +72,19 @@ Default values:
 
 Values containing spaces should be enclosed in double quotes.
 
+### Task priorities
+
+Tasks support four priority values:
+
+| Priority | Meaning |
+| -------- | ------- |
+| `low`    | Low priority |
+| `medium` | Medium priority |
+| `high`   | High priority |
+| `none`   | No assigned priority |
+
+Priority names are case-insensitive.
+
 ### Working with tasks
 
 Display all tasks:
@@ -110,7 +123,7 @@ Exit the application:
 exit
 ```
 
-Task IDs are unsigned integers.
+Task IDs are unsigned integers. IDs start at `0` and increase after each successful task creation. Deleted IDs are not reused during the current application session.
 
 ## Development
 
