@@ -8,7 +8,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
-- Named arguments for task commands.
+- Named arguments for task commands, using long options with two leading hyphens.
 - Quoted values for arguments that contain spaces.
 - A command-line parsing layer that separates tokenization from command interpretation.
 - Parsing and validation for task IDs supplied through `--id`.
@@ -22,6 +22,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - The `add` command requires `--title`; `--description` and `--priority` are optional.
 - Omitted descriptions default to an empty string.
 - Omitted priorities default to `none`.
+- Short option aliases using a single hyphen (for example, `-p` and `-d`) are intentionally not supported in this iteration.
 
 ### Fixed
 
