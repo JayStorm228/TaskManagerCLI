@@ -71,8 +71,6 @@ pub enum CmdLineError {
     /// is immediately followed by another argument.
     InvalidArgumentValue((String, String)),
 
-    /// a trailing backslash has no character to escape
-    UnterminatedEscapeSequence(String),
 }
 
 impl fmt::Display for CmdLineError {
@@ -94,9 +92,6 @@ impl fmt::Display for CmdLineError {
             Self::DuplicateArgument(argument) => { write!(f, "Duplicate argument: '{argument}'") }
             Self::InvalidArgument(token) =>
                 write!(f, "Invalid argument: \'{token}\'. Arguments must start with \'--\'."),
-            Self::UnterminatedEscapeSequence(input) => {
-                write!(f, "Unterminated escape sequence found in command line:\n{input}")
-            }
             Self::InvalidArgumentValue((argument, value)) =>
                 write!(
                     f,
