@@ -38,6 +38,7 @@ impl CmdLine {
     }
 
     /// Returns a reference to the user's input string
+    #[cfg(test)]
     pub fn get_input(&self) -> &str {
         &self.input
     }
