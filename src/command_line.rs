@@ -65,7 +65,15 @@ impl CmdLine {
         let mut command_line = String::new();
         io::stdin().read_line(&mut command_line)?;
 
-        self.input = command_line.trim().to_string();
+        // Remove only the line ending. Do not trim user data: quoted values may
+        // intentionally begin or end with whitespace.
+        if command_line.ends_with('\n') {
+            command_line.pop();
+            if command_line.ends_with('\r') {
+                command_line.pop();
+            }
+        }
+        self.input = command_line;
         Ok(())
     }
 
@@ -83,7 +91,6 @@ impl CmdLine {
     /// - [`CmdLineError::DuplicateArgument`] if a duplicate argument is found.
     /// - [`CmdLineError::UnexpectedCharAfterQuote`] if an unexpected character appears immediately after a closing quote
     /// - [`CmdLineError::UnterminatedQuote`] if quote string is not properly terminated
-    /// - [`CmdLineError::UnterminatedEscapeSequence`] if escape sequence is not properly terminated (from self.tokenize method)
     pub fn parse(&mut self) -> Result<(), CmdLineError> {
         let tokens = self.tokenize()?;
 
@@ -129,15 +136,14 @@ impl CmdLine {
     /// Returns
     /// - [`CmdLineError::UnexpectedCharAfterQuote`] if an unexpected character appears immediately after a closing quote
     /// - [`CmdLineError::UnterminatedQuote`] if quote string is not properly terminated
-    /// - [`CmdLineError::UnterminatedEscapeSequence`] if escape sequence is not properly terminated
     fn tokenize(&self) -> Result<Tokens, CmdLineError> {
         let mut tokens = Tokens::new();
         let mut current = String::new();
         let mut in_quotes = false;
-        let mut escaped = false;
         let mut quote_just_closed = false;
+        let mut chars = self.input.chars().peekable();
 
-        for ch in self.input.chars() {
+        while let Some(ch) = chars.next() {
             if quote_just_closed {
                 if ch.is_whitespace() {
                     tokens.push(std::mem::take(&mut current));
@@ -145,11 +151,15 @@ impl CmdLine {
                 } else {
                     return Err(CmdLineError::UnexpectedCharAfterQuote(ch));
                 }
-            } else if escaped {
-                current.push(ch);
-                escaped = false;
             } else if ch == '\\' {
-                escaped = true;
+                // A backslash is ordinary data unless it escapes a quote or
+                // another backslash. This keeps paths such as C:\\Temp intact.
+                match chars.peek() {
+                    Some('"') | Some('\\') => {
+                        current.push(chars.next().expect("peeked character must exist"));
+                    }
+                    _ => current.push(ch),
+                }
             } else if ch == '"' {
                 if in_quotes {
                     quote_just_closed = true;
@@ -169,9 +179,6 @@ impl CmdLine {
 
         if in_quotes {
             return Err(CmdLineError::UnterminatedQuote(self.input.clone()));
-        }
-        if escaped {
-            return Err(CmdLineError::UnterminatedEscapeSequence(self.input.clone()));
         }
         if quote_just_closed || !current.is_empty() {
             tokens.push(current);
