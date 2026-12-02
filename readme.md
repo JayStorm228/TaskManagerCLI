@@ -9,7 +9,7 @@ A command-line task manager written in Rust. It allows you to create tasks, insp
 - Display detailed information about a task by its ID.
 - Mark tasks as completed.
 - Delete tasks by their IDs.
-- Parse commands using named arguments.
+- Parse commands using long named arguments.
 - Handle quoted values and spaces in command-line input.
 
 > **Note:** Task data is currently stored in memory and is lost when the application exits.
@@ -42,7 +42,7 @@ cargo run
 
 ## Commands
 
-The application accepts commands followed by named arguments.
+The application accepts commands followed by long named arguments. Argument names use two leading hyphens (`--`); short aliases with a single hyphen (such as `-p` or `-d`) are not supported.
 
 | Command    | Arguments        | Description                           |
 | ---------- | ---------------- | ------------------------------------- |
@@ -71,6 +71,19 @@ Default values:
 - `--priority`: `none`.
 
 Values containing spaces should be enclosed in double quotes.
+
+### Task priorities
+
+Tasks support four priority values:
+
+| Priority | Meaning |
+| -------- | ------- |
+| `low`    | Low priority |
+| `medium` | Medium priority |
+| `high`   | High priority |
+| `none`   | No assigned priority |
+
+Priority names are case-insensitive.
 
 ### Working with tasks
 
@@ -110,7 +123,7 @@ Exit the application:
 exit
 ```
 
-Task IDs are unsigned integers.
+Task IDs are unsigned integers. IDs start at `0` and increase after each successful task creation. Deleted IDs are not reused during the current application session.
 
 ## Development
 
@@ -167,7 +180,7 @@ The goal is for **each completed feature to be functional**, even though the dev
 
 TaskManagerCLI is under active development. Commands, argument parsing, and other behavior may evolve as features are added and integrated.
 
-See [CHANGELOG.md](CHANGELOG.md) for a record of notable changes.
+See [changelog.md](changelog.md) for a record of notable changes.
 
 ## License
 
